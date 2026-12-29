@@ -7,8 +7,7 @@ const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
 const uid=()=>crypto.randomUUID?crypto.randomUUID():[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const lee=(k,d)=>{try{return JSON.parse(localStorage.getItem('mdm_'+k))??d}catch(e){return d}};
 const pon=(k,v)=>{if(v===null)localStorage.removeItem('mdm_'+k);else localStorage.setItem('mdm_'+k,JSON.stringify(v))};
-const COL='#d3e0ea';
-let S={token:lee('token',''),d:lee('datos',null),fotos:lee('fotos',{})},car={},cant=1,vista='vender',ultima=null,cambios=0;
+let S={token:lee('token',''),d:lee('datos',null),fotos:lee('fotos',{})},car={},vista='vender',ultima=null,cambios=0;
 const admin=()=>!!S.d&&S.d.usuario.rol==='Admin',mira=()=>!!S.d&&S.d.usuario.rol!=='Vendedor';   // mira = ve reportes; solo el Admin cambia
 
 // ---------- Servidor ----------
@@ -58,22 +57,34 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.token&&
 
 // ---------- Entrada ----------
 function sale(){S.token='';S.d=null;car={};ultima=null;pon('token',null);pon('datos',null)}
+// Cada persona tiene siempre el mismo color.
+const TONOS=['#1c4fc0','#b4481a','#0f766e','#8a3d9c','#a3254f','#4a6212'],tono=n=>TONOS[[...String(n)].reduce((s,c)=>(s*31+c.codePointAt(0))%9973,7)%TONOS.length];
 async function entrada(msg=''){
  S.token='';pon('token',null);if($('d').open)$('d').close();
- ['vender','deudas','caja','mas','cabeza','menu','listo','estado'].forEach(i=>$(i).hidden=true);
- const e=$('entrada');e.hidden=false;let nombres=lee('nombres',[]),quien='',pin=false;
- const r=()=>{e.innerHTML=`<h1>Miscelánea Doña María</h1><p>¿Quién vende?</p>${nombres.map((n,i)=>`<button class="fila" data-n="${i}"><span class="cara" style="--c:${COL}">${esc(n.nombre[0])}</span><span>${esc(n.nombre)}</span></button>`).join('')}<button class="sec" data-n="ADMIN">Soy el administrador</button><p class="error" role="alert">${esc(msg)}</p>`;
-  e.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=nombres[b.dataset.n];quien=n?n.nombre:'ADMIN';pin=!!n&&n.pin;clave()})};
- const clave=()=>{const ad=quien==='ADMIN';e.innerHTML=`<h1>${ad?'Administrador':esc(quien)}</h1><form><input name="username" autocomplete="username" value="${esc(quien)}" hidden><label>${pin?'PIN de 6 números':'Contraseña'}<input id="clave" type="password" ${pin?'inputmode="numeric" maxlength="6"':''} autocomplete="current-password" required></label><p class="error" role="alert"></p><button class="grande principal">Entrar</button><button type="button" class="sec">Volver</button></form>`;
-  $('clave').focus();e.querySelector('.sec').onclick=()=>{msg='';r()};
-  e.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=e.querySelector('.grande');b.disabled=true;b.textContent='Entrando…';
-   try{const x=await api('iniciarSesion',quien==='ADMIN'?'Admin':quien,$('clave').value);S.token=x.token;pon('token',x.token);if(S.d&&S.d.usuario.id!==x.usuario.id){S.d=null;car={};ultima=null}
-    if(x.usuario.cambiar)await cambiaClave(true);await entra()}
-   catch(err){const p=e.querySelector('.error');if(p)p.textContent=err.red?'Sin internet. Para entrar se necesita señal.':err.message;b.disabled=false;b.textContent='Entrar'}}};
- r();try{const p=await api('pantallaEntrada');nombres=p.usuarios;pon('nombres',nombres);if(!quien)r()}catch(x){if(!quien){msg=msg||x.message.replace('No se guardó; toque otra vez cuando vuelva la señal.','Para entrar se necesita señal.');r()}}}
+ ['vender','deudas','caja','mas','cabeza','menu','listo','estado'].forEach(i=>$(i).hidden=true);document.body.classList.add('afuera');document.body.classList.remove('conlista');
+ const e=$('entrada');e.hidden=false;let nombres=lee('nombres',[]),quien='',pin=false;const h=new Date().getHours(),saludo=h<12?'Buenos días':h<18?'Buenas tardes':'Buenas noches';
+ e.innerHTML=`<div class="escena"><h1>Miscelánea <span>Doña María</span></h1>${REPISA}</div><div class="puerta" id="puerta"></div>`;const z=$('puerta');
+ const r=()=>{quien='';const u=lee('ultimo',''),l=[...nombres].sort((a,b)=>(b.nombre===u)-(a.nombre===u));document.body.classList.remove('conclave');
+  z.innerHTML=`<h2>${saludo}</h2><p>¿Quién va a vender?</p>${msg?`<p class="nota" role="alert">${esc(msg)}</p>`:''}<div class="gente">${l.map(n=>`<button class="persona" data-n="${esc(n.nombre)}">${cara(n.nombre)}<span>${esc(n.nombre)}</span></button>`).join('')}</div><button class="sec" data-n="">Soy el administrador</button>`;
+  z.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=nombres.find(x=>x.nombre===b.dataset.n);quien=n?n.nombre:'ADMIN';pin=!!n&&n.pin;msg='';clave()})};
+ const entrar=async c=>{const x=await api('iniciarSesion',quien==='ADMIN'?'Admin':quien,c);S.token=x.token;pon('token',x.token);if(quien!=='ADMIN')pon('ultimo',quien);if(S.d&&S.d.usuario.id!==x.usuario.id){S.d=null;car={};ultima=null}
+  if(x.usuario.cambiar)await cambiaClave(true);await entra()};
+ const falla=x=>x.red?'Sin internet. Para entrar se necesita señal.':x.message;
+ const clave=()=>{const ad=quien==='ADMIN',n=ad?'Administrador':quien;document.body.classList.add('conclave');
+  z.innerHTML=`<div class="yo">${cara(n)}<div><h2>${esc(n)}</h2><button type="button" class="volver" id="otro">${ad?'Volver':'No soy yo'}</button></div></div>`+(pin?`<p id="pide">Marque su PIN de 6 números</p><div class="puntos" id="puntos" role="img">${'<i></i>'.repeat(6)}</div><p class="error" role="alert"></p><div class="pad" id="pin">${[1,2,3,4,5,6,7,8,9,'',0,'←'].map(k=>k===''?'<span></span>':`<button type="button" data-k="${k}" ${k==='←'?'aria-label="Borrar"':''}>${k}</button>`).join('')}</div>`
+   :`<form><input name="username" autocomplete="username" value="${esc(quien)}" hidden><label for="clave">Contraseña</label><div class="ojo"><input id="clave" type="password" autocomplete="current-password" required><button type="button" id="vera" aria-pressed="false">Ver</button></div><p class="error" role="alert"></p><button class="grande principal">Entrar</button></form>`);
+  $('otro').onclick=r;const er=z.querySelector('.error');
+  if(!pin){$('clave').focus();$('vera').onclick=()=>{const v=$('clave').type==='password';$('clave').type=v?'text':'password';$('vera').textContent=v?'Tapar':'Ver';$('vera').setAttribute('aria-pressed',v)};
+   z.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=z.querySelector('.grande');if(b.disabled)return;b.disabled=true;b.textContent='Entrando…';er.textContent='';try{await entrar($('clave').value)}catch(x){if(er.isConnected){er.textContent=falla(x);b.disabled=false;b.textContent='Entrar'}}};return}
+  let v='',va=false;const dibuja=()=>{$('puntos').querySelectorAll('i').forEach((p,i)=>p.className=i<v.length?'si':'');$('puntos').setAttribute('aria-label',v.length+' de 6 números')};dibuja();
+  // Al sexto número entra solo: no hace falta otro botón.
+  const marca=async k=>{if(va||!$('pin'))return;er.textContent='';if(k==='←')v=v.slice(0,-1);else if(v.length<6)v+=k;dibuja();if(v.length<6||k==='←')return;
+   va=true;$('pin').classList.add('espera');$('pide').textContent='Entrando…';try{await entrar(v)}catch(x){if(er.isConnected){er.textContent=falla(x);$('puntos').classList.add('mal');setTimeout(()=>$('puntos')&&$('puntos').classList.remove('mal'),450);$('pin').classList.remove('espera');$('pide').textContent='Marque su PIN de 6 números'}}v='';va=false;if($('puntos'))dibuja()};
+  $('pin').onclick=ev=>{const b=ev.target.closest('button');if(b)marca(b.dataset.k)};document.onkeydown=ev=>{if(!$('pin')||$('d').open)return;if(/^\d$/.test(ev.key))marca(ev.key);else if(ev.key==='Backspace')marca('←')}};
+ r();try{const p=await api('pantallaEntrada');nombres=p.usuarios;pon('nombres',nombres);if(!quien)r()}catch(x){if(!quien){msg=msg||falla(x);r()}}}
 async function entra(){
  if(!S.d&&!(await refresca())){entrada('No se pudieron traer los datos. Entre otra vez.');return}
- $('entrada').hidden=true;$('entrada').innerHTML='';$('cabeza').hidden=$('menu').hidden=false;$('yo').textContent=S.d.usuario.nombre;$('vmas').hidden=!mira();$('vmas').lastElementChild.textContent=admin()?'Más':'Reportes';
+ document.body.classList.remove('afuera','conclave');$('entrada').hidden=true;$('entrada').innerHTML='';$('cabeza').hidden=$('menu').hidden=false;$('yo').textContent=S.d.usuario.nombre;$('yo').dataset.i=S.d.usuario.nombre[0];$('vmas').hidden=!mira();$('vmas').lastElementChild.textContent=admin()?'Más':'Reportes';
  ve('vender');estado();refresca();envia()}
 function cambiaClave(obligada){return new Promise(ok=>{
  const ad=!S.d?null:mira();
@@ -97,7 +108,7 @@ function forma(tit,campos,txt,hacer,o={}){
  abre(`<h2>${esc(tit)}</h2>${o.antes||''}<form>${campos.map(c=>{const id='f_'+c.k,n=c.nota?`<small>${esc(c.nota)}</small>`:'';
   if(c.tipo==='si')return `<label class="marca"><input type="checkbox" id="${id}" ${c.v?'checked':''}>${esc(c.t)}</label>`;
   if(c.tipo==='lista')return `<label>${esc(c.t)}${n}<select id="${id}">${c.op.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(c.v)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
-  const at=c.tipo==='plata'?'type="number" step="0.01" min="0" inputmode="decimal"':c.tipo==='entero'?'type="number" step="1" min="0" inputmode="numeric"':c.tipo==='tel'?'type="tel" inputmode="numeric"':c.tipo==='clave'?'type="password" autocomplete="current-password"':c.tipo==='claveNueva'?'type="password" autocomplete="new-password"':'type="text" maxlength="120"';
+  const at=c.tipo==='plata'?'type="number" step="0.01" min="0" inputmode="decimal"':c.tipo==='entero'?'type="number" step="1" min="0" inputmode="numeric"':c.tipo==='tel'?'type="tel" inputmode="numeric"':c.tipo==='dia'?'type="date"':c.tipo==='clave'?'type="password" autocomplete="current-password"':c.tipo==='claveNueva'?'type="password" autocomplete="new-password"':'type="text" maxlength="120"';
   return `<label>${esc(c.t)}${n}<input id="${id}" ${at} value="${esc(c.v)}" ${c.falta?'':'required'}></label>`}).join('')}<p class="error" role="alert"></p><button class="grande principal">${esc(txt)}</button></form>${o.despues||''}`,o.fija);
  const f=$('d').querySelector('form'),b=f.querySelector('.grande');
  f.onsubmit=async e=>{e.preventDefault();if(b.disabled)return;const v={};campos.forEach(c=>v[c.k]=c.tipo==='si'?$('f_'+c.k).checked:$('f_'+c.k).value);
@@ -119,14 +130,13 @@ const tot=()=>r2(lista().reduce((s,p)=>s+car[p.id]*p.precio,0)),texto=()=>lista(
 const color=p=>(DIBUJOS[p.dibujo]||{}).c||'#dfe6e3',figura=p=>{const f=S.fotos[p.id];return p.foto&&f&&f.f?`<img src="${esc(f.f)}" alt="">`:DIBUJOS[p.dibujo]?DIBUJOS[p.dibujo].d:null};
 function pinta(){
  if(!S.d)return;Object.keys(car).forEach(i=>{const p=pr(+i);if(!p)delete car[i];else if(car[i]>hay(p)){if(hay(p)>0)car[i]=hay(p);else delete car[i]}});
- const t=tot();document.body.classList.toggle('conlista',!!t);$('suma').textContent=texto()||'Toque un producto para empezar';$('total').textContent=cs(t);$('ver').textContent=t?'Corregir':'';
+ const t=tot(),u=lista().reduce((s,p)=>s+car[p.id],0);document.body.classList.toggle('conlista',!!t);$('suma').textContent=texto()||'Toque un producto para empezar';$('total').textContent=cs(t);$('ver').textContent=t?`Ver la lista (${u})`:'';
  $('cobrar').disabled=$('fiar').disabled=!t;
- const f=[1,2,5,10,12];
- $('cant').innerHTML=f.map(n=>`<button data-n="${n}" class="${cant===n?'si':''}" aria-pressed="${cant===n}">${n}</button>`).join('')+`<button data-n="0" class="${f.includes(cant)?'':'si'}">${f.includes(cant)?'Otra':cant}</button>`;
- $('fotos').innerHTML=S.d.productos.map(p=>{const q=car[p.id]||0,r=hay(p)-q;return `<div class="tecla${q?' lleva':''}${r<=0&&!q?' nohay':''}"><button class="foto" style="--c:${color(p)}" data-p="${p.id}" ${r<=0?'disabled':''}><span class="figura">${figura(p)||`<span class="letra">${esc(p.nombre[0])}</span>`}</span><span class="pie"><span>${esc(p.nombre)}</span><b>${cs(p.precio)}</b>${r<=0?`<i>${q?'no hay más':'agotado'}</i>`:r<=p.minimo?`<i>quedan ${r}</i>`:''}</span></button>${q?`<span class="n">${q}</span><button class="menos" data-q="${p.id}" aria-label="Quitar uno de ${esc(p.nombre)}"><i>−</i></button>`:''}</div>`}).join('')}
+ $('fotos').innerHTML=S.d.productos.map(p=>{const q=car[p.id]||0,r=hay(p)-q,n=esc(p.nombre);return `<div class="tecla${q?' lleva':''}${r<=0&&!q?' nohay':''}"><button class="foto" data-p="${p.id}" ${r<=0?'disabled':''}><span class="figura" style="--c:${color(p)}">${figura(p)||`<span class="letra">${esc(p.nombre[0])}</span>`}</span><span class="pie"><span>${n}</span><b>${cs(p.precio)}</b></span><span class="hay${r<=p.minimo?' poco':''}">${r<=0?(q?'No hay más':'Agotado'):r<=p.minimo?'Quedan '+r:'Hay '+r}</span>${q||r<=0?'':'<i class="mas" aria-hidden="true">+</i>'}</button>${q?`<div class="cuantos"><button data-q="${p.id}" aria-label="Quitar uno de ${n}">−</button><button class="n" data-n="${p.id}" aria-label="Llevan ${q} de ${n}. Toque para escribir la cantidad">${q}</button><button data-m="${p.id}" aria-label="Agregar uno de ${n}" ${r<=0?'disabled':''}>+</button></div>`:''}</div>`}).join('')}
 function suma(i,n){const p=pr(i),q=(car[i]||0)+n;if(q>hay(p))return avisa('Solo hay '+hay(p)+' de '+p.nombre+'.');if(q>0)car[i]=q;else delete car[i];pinta()}
-$('cant').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=+b.dataset.n;if(n){cant=n;return pinta()}teclado('¿Cuántos?',v=>{cant=v;cierra();pinta()})};
-$('fotos').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q)return suma(+b.dataset.q,-1);const n=cant;cant=1;suma(+b.dataset.p,n);pinta()};
+$('fotos').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {p,m,q,n}=b.dataset;if(n)return escribe(+n);suma(+(p||m||q),q?-1:1)};
+/** Tocar el número del producto: escribir cuántos lleva. */
+function escribe(i){teclado('¿Cuántos de '+pr(i).nombre+'?',v=>{const h=hay(pr(i));if(v>h){$('d').querySelector('.error').textContent='Solo hay '+h+'.';return}car[i]=v;cierra();pinta()})}
 $('lcd').onclick=()=>{if(tot())verLista()};
 function verLista(){if(!tot())return cierra();abre('<h2>Lista de la venta</h2>'+lista().map(p=>`<div class="fila"><span>${esc(p.nombre)}<small>${cs(p.precio*car[p.id])}</small></span><div class="paso"><button data-l="${p.id}" data-s="-1" aria-label="Quitar uno de ${esc(p.nombre)}">−</button><b>${car[p.id]}</b><button data-l="${p.id}" data-s="1" aria-label="Agregar uno de ${esc(p.nombre)}">+</button></div></div>`).join('')+`<p style="text-align:right;font-size:22px"><b>Total ${cs(tot())}</b></p><button class="sec" id="vac">Borrar toda la lista</button>`);
  $('d').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{suma(+b.dataset.l,+b.dataset.s);verLista()});$('vac').onclick=()=>{car={};pinta();cierra()}}
@@ -142,7 +152,7 @@ $('cobrar').onclick=()=>{if(sinCaja())return;const t=tot(),en=envases(false),cla
  abre(`<h2>Cobrar ${cs(t)}</h2><p>¿Con cuánto paga?</p><div class="billetes"><button data-b="${t}">Exacto</button>${[20,50,100,200,500,1000].filter(b=>b>t).slice(0,5).map(b=>`<button data-b="${b}">${b}</button>`).join('')}</div><p class="vuelto" aria-live="polite"></p>${en.html}<p class="error" role="alert"></p><button class="grande principal" id="ok" disabled>Guardar venta</button>`);
  en.une();$('d').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{paga=+b.dataset.b;$('d').querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('si',x===b));$('d').querySelector('.vuelto').textContent=paga>t?'Vuelto: '+cs(paga-t):'Sin vuelto';$('ok').disabled=false});$('d').querySelector('[data-b]').click();   // lo más común es que paguen exacto
  boton($('ok'),()=>guarda({clave,tipo:'EFECTIVO',pagado:paga,...en.valor()}))};
-const cara=(n,i)=>`<span class="cara" style="--c:${COL}">${esc(n[0])}</span>`;
+const cara=n=>`<span class="cara" style="--c:${tono(n)}" aria-hidden="true">${esc(String(n)[0]).toUpperCase()}</span>`;
 $('fiar').onclick=()=>{if(sinCaja())return;const m=tot(),l=S.d.trabajadores.filter(t=>t.activo);
  abre(`<h2>Fiar ${cs(m)}</h2><p>¿Quién se lo lleva?</p>`+(l.map((t,i)=>{const q=debe(t),no=r2(q+m)>t.limite;return `<button class="fila" data-t="${t.id}" ${no?'disabled style="opacity:.6"':''}>${cara(t.nombre,i)}<span>${esc(t.nombre)}<small>${no?'No alcanza: su límite es '+cs(t.limite):'Quedaría debiendo '+cs(q+m)}</small></span><b>${cs(q)}</b></button>`}).join('')||`<p>Todavía no hay trabajadores. ${admin()?'Agréguelos en Más, Trabajadores.':'Pida al administrador que los agregue.'}</p>`));
  $('d').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=l.find(x=>x.id===+b.dataset.t),en=envases(true),clave=uid();
@@ -154,7 +164,7 @@ async function guarda(o){
  if(!red){try{await api('registrarVenta',v);cambios++;aplica(v)}catch(e){if(!e.red){if(e.sinCaja){S.d.caja=null}else if(!e.sesion)refresca();throw e}red=intentada=true}}
  if(red){cambios++;pon('cola',[...cola(),{...v,intentada}])}
  ultima={clave:v.clave,car:antes,total:v.total,quien:v.tipo==='FIADO'?S.d.trabajadores.find(t=>t.id===v.id_trabajador).nombre:'',t:Date.now(),v};
- car={};cant=1;cierra();pinta();estado(red||undefined);
+ car={};cierra();pinta();estado(red||undefined);
  avisa((v.tipo==='FIADO'?'Fiado a '+ultima.quien+': '+cs(v.total)+'. Debe '+cs(debe(S.d.trabajadores.find(t=>t.id===v.id_trabajador))):'Cobrado: '+cs(v.total)+(v.pagado>v.total?'. Vuelto '+cs(v.pagado-v.total):''))+(red?' (guardado en el teléfono)':''),true);
  if(!red)refresca()}
 async function deshacer(){
