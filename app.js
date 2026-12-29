@@ -1,12 +1,13 @@
 // Pantalla de quien vende: entrada, Vender, Deudas y Caja. Las ventas sin internet quedan en el teléfono y se envían solas.
 const $=i=>document.getElementById(i),ESPERA=15000;
 const cs=n=>'C$ '+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const cifra=(t,n,s='')=>`<div class="cifra"><span>${t}</span><b>${n}</b>${s?`<small>${s}</small>`:''}</div>`;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
 const uid=()=>crypto.randomUUID?crypto.randomUUID():[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const lee=(k,d)=>{try{return JSON.parse(localStorage.getItem('mdm_'+k))??d}catch(e){return d}};
 const pon=(k,v)=>{if(v===null)localStorage.removeItem('mdm_'+k);else localStorage.setItem('mdm_'+k,JSON.stringify(v))};
-const COL=['#cfe6dc','#f7d9b8','#d5dcf6','#f3cfd8'];
+const COL='#d3e0ea';
 let S={token:lee('token',''),d:lee('datos',null),fotos:lee('fotos',{})},car={},cant=1,vista='vender',ultima=null,cambios=0;
 const admin=()=>!!S.d&&S.d.usuario.rol==='Admin',mira=()=>!!S.d&&S.d.usuario.rol!=='Vendedor';   // mira = ve reportes; solo el Admin cambia
 
@@ -61,9 +62,9 @@ async function entrada(msg=''){
  S.token='';pon('token',null);if($('d').open)$('d').close();
  ['vender','deudas','caja','mas','cabeza','menu','listo','estado'].forEach(i=>$(i).hidden=true);
  const e=$('entrada');e.hidden=false;let nombres=lee('nombres',[]),quien='',pin=false;
- const r=()=>{e.innerHTML=`<h1>Miscelánea Doña María</h1><p>¿Quién vende?</p>${nombres.map((n,i)=>`<button class="fila" data-n="${i}"><span class="cara" style="--c:${COL[i%4]}">${esc(n.nombre[0])}</span><span>${esc(n.nombre)}</span></button>`).join('')}<button class="sec" data-n="ADMIN">Soy el administrador</button><p class="error" role="alert">${esc(msg)}</p>`;
+ const r=()=>{e.innerHTML=`<h1>Miscelánea Doña María</h1><p>¿Quién vende?</p>${nombres.map((n,i)=>`<button class="fila" data-n="${i}"><span class="cara" style="--c:${COL}">${esc(n.nombre[0])}</span><span>${esc(n.nombre)}</span></button>`).join('')}<button class="sec" data-n="ADMIN">Soy el administrador</button><p class="error" role="alert">${esc(msg)}</p>`;
   e.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=nombres[b.dataset.n];quien=n?n.nombre:'ADMIN';pin=!!n&&n.pin;clave()})};
- const clave=()=>{const ad=quien==='ADMIN';e.innerHTML=`<h1>${ad?'Administrador':esc(quien)}</h1><form><input name="username" autocomplete="username" value="${esc(quien)}" hidden><label>${pin?'PIN de 6 números':'Contraseña'}<input id="clave" type="password" ${pin?'inputmode="numeric" maxlength="6"':''} autocomplete="current-password" required></label><p class="error" role="alert"></p><button class="grande verde">Entrar</button><button type="button" class="sec">Volver</button></form>`;
+ const clave=()=>{const ad=quien==='ADMIN';e.innerHTML=`<h1>${ad?'Administrador':esc(quien)}</h1><form><input name="username" autocomplete="username" value="${esc(quien)}" hidden><label>${pin?'PIN de 6 números':'Contraseña'}<input id="clave" type="password" ${pin?'inputmode="numeric" maxlength="6"':''} autocomplete="current-password" required></label><p class="error" role="alert"></p><button class="grande principal">Entrar</button><button type="button" class="sec">Volver</button></form>`;
   $('clave').focus();e.querySelector('.sec').onclick=()=>{msg='';r()};
   e.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const b=e.querySelector('.grande');b.disabled=true;b.textContent='Entrando…';
    try{const x=await api('iniciarSesion',quien==='ADMIN'?'Admin':quien,$('clave').value);S.token=x.token;pon('token',x.token);if(S.d&&S.d.usuario.id!==x.usuario.id){S.d=null;car={};ultima=null}
@@ -72,7 +73,7 @@ async function entrada(msg=''){
  r();try{const p=await api('pantallaEntrada');nombres=p.usuarios;pon('nombres',nombres);if(!quien)r()}catch(x){if(!quien){msg=msg||x.message.replace('No se guardó; toque otra vez cuando vuelva la señal.','Para entrar se necesita señal.');r()}}}
 async function entra(){
  if(!S.d&&!(await refresca())){entrada('No se pudieron traer los datos. Entre otra vez.');return}
- $('entrada').hidden=true;$('entrada').innerHTML='';$('cabeza').hidden=$('menu').hidden=false;$('yo').textContent=S.d.usuario.nombre;$('vmas').hidden=!mira();$('vmas').textContent=admin()?'Más':'Reportes';
+ $('entrada').hidden=true;$('entrada').innerHTML='';$('cabeza').hidden=$('menu').hidden=false;$('yo').textContent=S.d.usuario.nombre;$('vmas').hidden=!mira();$('vmas').lastElementChild.textContent=admin()?'Más':'Reportes';
  ve('vender');estado();refresca();envia()}
 function cambiaClave(obligada){return new Promise(ok=>{
  const ad=!S.d?null:mira();
@@ -84,7 +85,7 @@ $('yo').onclick=()=>{abre(`<h2>${esc(S.d.usuario.nombre)}</h2><button class="sec
 
 // ---------- Piezas comunes ----------
 function cierra(){if($('d').open)$('d').close()}
-function abre(h,fija){$('d').dataset.fija=fija?'1':'';$('d').innerHTML=h+(fija?'':'<button class="sec" data-x>Cerrar</button>');if(!$('d').open)$('d').showModal();$('d').scrollTop=0}
+function abre(h,fija){$('d').dataset.fija=fija?'1':'';$('d').innerHTML=h+(fija?'':'<button class="sec" data-x>Cerrar</button>');if(!$('d').open)$('d').showModal();if(!$('d').querySelector('form'))$('d').focus();$('d').scrollTop=0}
 $('d').onclick=e=>{if((e.target===$('d')&&!$('d').dataset.fija)||e.target.closest('[data-x]'))cierra()};
 $('d').oncancel=e=>{if($('d').dataset.fija)e.preventDefault()};
 let reloj;function avisa(m,des){$('listo').hidden=false;$('listo').firstElementChild.textContent=m;$('listo').lastElementChild.hidden=!des;clearTimeout(reloj);reloj=setTimeout(()=>$('listo').hidden=true,des?8000:4000)}
@@ -97,13 +98,13 @@ function forma(tit,campos,txt,hacer,o={}){
   if(c.tipo==='si')return `<label class="marca"><input type="checkbox" id="${id}" ${c.v?'checked':''}>${esc(c.t)}</label>`;
   if(c.tipo==='lista')return `<label>${esc(c.t)}${n}<select id="${id}">${c.op.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(c.v)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
   const at=c.tipo==='plata'?'type="number" step="0.01" min="0" inputmode="decimal"':c.tipo==='entero'?'type="number" step="1" min="0" inputmode="numeric"':c.tipo==='tel'?'type="tel" inputmode="numeric"':c.tipo==='clave'?'type="password" autocomplete="current-password"':c.tipo==='claveNueva'?'type="password" autocomplete="new-password"':'type="text" maxlength="120"';
-  return `<label>${esc(c.t)}${n}<input id="${id}" ${at} value="${esc(c.v)}" ${c.falta?'':'required'}></label>`}).join('')}<p class="error" role="alert"></p><button class="grande verde">${esc(txt)}</button></form>${o.despues||''}`,o.fija);
+  return `<label>${esc(c.t)}${n}<input id="${id}" ${at} value="${esc(c.v)}" ${c.falta?'':'required'}></label>`}).join('')}<p class="error" role="alert"></p><button class="grande principal">${esc(txt)}</button></form>${o.despues||''}`,o.fija);
  const f=$('d').querySelector('form'),b=f.querySelector('.grande');
  f.onsubmit=async e=>{e.preventDefault();if(b.disabled)return;const v={};campos.forEach(c=>v[c.k]=c.tipo==='si'?$('f_'+c.k).checked:$('f_'+c.k).value);
   b.disabled=true;b.textContent='Guardando…';f.querySelector('.error').textContent='';
   try{await hacer(v)}catch(x){const p=f.querySelector('.error');if(p.isConnected)p.textContent=x.message}finally{if(b.isConnected){b.disabled=false;b.textContent=txt}}}}
 function teclado(tit,ok,o={}){
- let v='';abre(`<h2>${esc(tit)}</h2><div class="lcd"><span class="total" id="tv">0</span></div><p class="error" role="alert"></p><div class="pad">${[1,2,3,4,5,6,7,8,9,o.punto?'.':'Borrar',0,o.punto?'←':'Listo'].map(k=>`<button data-k="${k}" ${k==='←'?'aria-label="Borrar"':''}>${k}</button>`).join('')}</div>${o.max?`<button class="sec" id="todo">Paga todo: ${cs(o.max)}</button>`:''}${o.punto?`<button class="grande verde" id="tl" style="margin-top:8px">${esc(o.txt||'Listo')}</button>`:''}`);
+ let v='';abre(`<h2>${esc(tit)}</h2><div class="lcd"><span class="total" id="tv">0</span></div><p class="error" role="alert"></p><div class="pad">${[1,2,3,4,5,6,7,8,9,o.punto?'.':'Borrar',0,o.punto?'←':'Listo'].map(k=>`<button data-k="${k}" ${k==='←'?'aria-label="Borrar"':''}>${k}</button>`).join('')}</div>${o.max?`<button class="sec" id="todo">Paga todo: ${cs(o.max)}</button>`:''}${o.punto?`<button class="grande principal" id="tl" style="margin-top:8px">${esc(o.txt||'Listo')}</button>`:''}`);
  const er=$('d').querySelector('.error'),mal=()=>o.max&&+v>o.max?'No puede pasar de '+cs(o.max)+'.':'';
  $('d').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
   if(k==='Listo'){if(+v)ok(+v);return}
@@ -118,11 +119,11 @@ const tot=()=>r2(lista().reduce((s,p)=>s+car[p.id]*p.precio,0)),texto=()=>lista(
 const color=p=>(DIBUJOS[p.dibujo]||{}).c||'#dfe6e3',figura=p=>{const f=S.fotos[p.id];return p.foto&&f&&f.f?`<img src="${esc(f.f)}" alt="">`:DIBUJOS[p.dibujo]?DIBUJOS[p.dibujo].d:null};
 function pinta(){
  if(!S.d)return;Object.keys(car).forEach(i=>{const p=pr(+i);if(!p)delete car[i];else if(car[i]>hay(p)){if(hay(p)>0)car[i]=hay(p);else delete car[i]}});
- const t=tot();$('suma').textContent=texto()||'Toque las fotos para sumar';$('total').textContent=cs(t);$('ver').textContent=t?'Ver y corregir la lista':'';
+ const t=tot();document.body.classList.toggle('conlista',!!t);$('suma').textContent=texto()||'Toque un producto para empezar';$('total').textContent=cs(t);$('ver').textContent=t?'Corregir':'';
  $('cobrar').disabled=$('fiar').disabled=!t;
  const f=[1,2,5,10,12];
  $('cant').innerHTML=f.map(n=>`<button data-n="${n}" class="${cant===n?'si':''}" aria-pressed="${cant===n}">${n}</button>`).join('')+`<button data-n="0" class="${f.includes(cant)?'':'si'}">${f.includes(cant)?'Otra':cant}</button>`;
- $('fotos').innerHTML=S.d.productos.map(p=>{const q=car[p.id]||0,r=hay(p)-q;return `<div class="tecla"><button class="foto" style="--c:${color(p)}" data-p="${p.id}" ${r<=0?'disabled':''}>${figura(p)||`<span class="letra">${esc(p.nombre[0])}</span>`}<span class="pie">${esc(p.nombre)}<b>${cs(p.precio)}</b></span></button>${q?`<span class="n">${q}</span><button class="menos" data-q="${p.id}" aria-label="Quitar uno de ${esc(p.nombre)}"><i>−</i></button>`:''}${r<=0?`<span class="poco">${q?'No hay más':'Agotado'}</span>`:r<=p.minimo?`<span class="poco">Quedan ${r}</span>`:''}</div>`}).join('')}
+ $('fotos').innerHTML=S.d.productos.map(p=>{const q=car[p.id]||0,r=hay(p)-q;return `<div class="tecla${q?' lleva':''}${r<=0&&!q?' nohay':''}"><button class="foto" style="--c:${color(p)}" data-p="${p.id}" ${r<=0?'disabled':''}><span class="figura">${figura(p)||`<span class="letra">${esc(p.nombre[0])}</span>`}</span><span class="pie"><span>${esc(p.nombre)}</span><b>${cs(p.precio)}</b>${r<=0?`<i>${q?'no hay más':'agotado'}</i>`:r<=p.minimo?`<i>quedan ${r}</i>`:''}</span></button>${q?`<span class="n">${q}</span><button class="menos" data-q="${p.id}" aria-label="Quitar uno de ${esc(p.nombre)}"><i>−</i></button>`:''}</div>`}).join('')}
 function suma(i,n){const p=pr(i),q=(car[i]||0)+n;if(q>hay(p))return avisa('Solo hay '+hay(p)+' de '+p.nombre+'.');if(q>0)car[i]=q;else delete car[i];pinta()}
 $('cant').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=+b.dataset.n;if(n){cant=n;return pinta()}teclado('¿Cuántos?',v=>{cant=v;cierra();pinta()})};
 $('fotos').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q)return suma(+b.dataset.q,-1);const n=cant;cant=1;suma(+b.dataset.p,n);pinta()};
@@ -138,14 +139,14 @@ function envases(fiado){
   valor(){const e=Object.keys(n).filter(i=>n[i]).map(i=>({id:+i,cantidad:n[i]})),p=$('persona')?$('persona').value.trim():'';if(e.length&&!fiado&&!p)throw new Error('Escriba quién se lleva el envase.');return {envases:e,persona:p}}}}
 const sinCaja=()=>{if(S.d.caja)return false;ve('caja');avisa('Primero abra la caja.');return true};
 $('cobrar').onclick=()=>{if(sinCaja())return;const t=tot(),en=envases(false),clave=uid();let paga=0;
- abre(`<h2>Cobrar ${cs(t)}</h2><p>¿Con cuánto paga?</p><div class="billetes"><button data-b="${t}">Exacto</button>${[20,50,100,200,500,1000].filter(b=>b>t).slice(0,5).map(b=>`<button data-b="${b}">${b}</button>`).join('')}</div><p class="vuelto" aria-live="polite"></p>${en.html}<p class="error" role="alert"></p><button class="grande verde" id="ok" disabled>Guardar venta</button>`);
- en.une();$('d').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{paga=+b.dataset.b;$('d').querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('si',x===b));$('d').querySelector('.vuelto').textContent=paga>t?'Vuelto: '+cs(paga-t):'Sin vuelto';$('ok').disabled=false});
+ abre(`<h2>Cobrar ${cs(t)}</h2><p>¿Con cuánto paga?</p><div class="billetes"><button data-b="${t}">Exacto</button>${[20,50,100,200,500,1000].filter(b=>b>t).slice(0,5).map(b=>`<button data-b="${b}">${b}</button>`).join('')}</div><p class="vuelto" aria-live="polite"></p>${en.html}<p class="error" role="alert"></p><button class="grande principal" id="ok" disabled>Guardar venta</button>`);
+ en.une();$('d').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{paga=+b.dataset.b;$('d').querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('si',x===b));$('d').querySelector('.vuelto').textContent=paga>t?'Vuelto: '+cs(paga-t):'Sin vuelto';$('ok').disabled=false});$('d').querySelector('[data-b]').click();   // lo más común es que paguen exacto
  boton($('ok'),()=>guarda({clave,tipo:'EFECTIVO',pagado:paga,...en.valor()}))};
-const cara=(n,i)=>`<span class="cara" style="--c:${COL[i%4]}">${esc(n[0])}</span>`;
+const cara=(n,i)=>`<span class="cara" style="--c:${COL}">${esc(n[0])}</span>`;
 $('fiar').onclick=()=>{if(sinCaja())return;const m=tot(),l=S.d.trabajadores.filter(t=>t.activo);
  abre(`<h2>Fiar ${cs(m)}</h2><p>¿Quién se lo lleva?</p>`+(l.map((t,i)=>{const q=debe(t),no=r2(q+m)>t.limite;return `<button class="fila" data-t="${t.id}" ${no?'disabled style="opacity:.6"':''}>${cara(t.nombre,i)}<span>${esc(t.nombre)}<small>${no?'No alcanza: su límite es '+cs(t.limite):'Quedaría debiendo '+cs(q+m)}</small></span><b>${cs(q)}</b></button>`}).join('')||`<p>Todavía no hay trabajadores. ${admin()?'Agréguelos en Más, Trabajadores.':'Pida al administrador que los agregue.'}</p>`));
  $('d').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=l.find(x=>x.id===+b.dataset.t),en=envases(true),clave=uid();
-  abre(`<h2>${esc(t.nombre)}</h2><p>Se lleva: ${esc(texto())}</p><div class="cuentas"><div>Debía<b>${cs(debe(t))}</b></div><div>Esta venta<b>${cs(m)}</b></div><div class="fuerte">Queda debiendo<b>${cs(debe(t)+m)}</b></div></div>${en.html}<p class="error" role="alert"></p><button class="grande naranja" id="ok">Fiar ${cs(m)}</button>`);
+  abre(`<h2>${esc(t.nombre)}</h2><p>Se lleva: ${esc(texto())}</p><div class="cuentas"><div>Debía<b>${cs(debe(t))}</b></div><div>Esta venta<b>${cs(m)}</b></div><div class="fuerte">Queda debiendo<b>${cs(debe(t)+m)}</b></div></div>${en.html}<p class="error" role="alert"></p><button class="grande segundo" id="ok">Fiar ${cs(m)}</button>`);
   en.une();boton($('ok'),()=>guarda({clave,tipo:'FIADO',id_trabajador:t.id,...en.valor()}))})};
 async function guarda(o){
  const v={...o,items:lista().map(p=>({id:p.id,cantidad:car[p.id],precio:p.precio})),total:tot(),hora:Date.now(),vendio:S.d.usuario.nombre,id_caja:S.d.caja.id},antes={...car};
@@ -166,7 +167,7 @@ $('listo').lastElementChild.onclick=deshacer;
 // ---------- Deudas ----------
 function deudas(){
  const o=S.d.trabajadores.map((t,i)=>({t,i,q:debe(t)})).filter(x=>x.q>0).sort((a,b)=>b.q-a.q),en=S.d.envases;
- $('deudas').innerHTML=`<h2>Deben ${cs(o.reduce((s,x)=>s+x.q,0))}</h2>`+(o.length?'<p>Toque un nombre para ver su cuenta o recibir un abono.</p>'+o.map(x=>`<button class="fila" data-t="${x.t.id}">${cara(x.t.nombre,x.i)}<span>${esc(x.t.nombre)}<small>Límite ${cs(x.t.limite)}</small></span><b>${cs(x.q)}</b></button>`).join(''):'<p>Nadie debe dinero.</p>')+
+ $('deudas').innerHTML=cifra('Le deben a la miscelánea',cs(o.reduce((s,x)=>s+x.q,0)))+(o.length?'<p>Toque un nombre para ver su cuenta o recibir un abono.</p>'+o.map(x=>`<button class="fila" data-t="${x.t.id}">${cara(x.t.nombre,x.i)}<span>${esc(x.t.nombre)}<small>Límite ${cs(x.t.limite)}</small></span><b>${cs(x.q)}</b></button>`).join(''):'<p>Nadie debe dinero.</p>')+
  `<h3>Envases que faltan devolver</h3>`+(en.map((e,i)=>`<button class="fila" data-e="${i}"><span>${esc(nomEnv(e))}<small>${esc((pr(e.id_producto)||{nombre:'Producto desactivado'}).nombre)}</small></span><b>${e.cantidad}</b></button>`).join('')||'<p>No falta ninguno.</p>');
  $('deudas').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>cuenta(+b.dataset.t));$('deudas').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>devuelve(en[b.dataset.e]))}
 const nomEnv=e=>e.id_trabajador?(S.d.trabajadores.find(t=>t.id===e.id_trabajador)||{nombre:'Trabajador '+e.id_trabajador}).nombre:e.persona;
@@ -175,7 +176,7 @@ async function cuenta(id){
  abre('<p>Buscando la cuenta…</p>');let c;try{c=await api('cuentaTrabajador',id)}catch(e){if(!e.sesion)abre(`<p class="error">${esc(e.red?'Sin internet. La cuenta se ve cuando vuelva la señal.':e.message)}</p>`);return}
  const cl=deudaCola(id);
  const wa='https://wa.me/'+(c.telefono?'505'+c.telefono:'')+'?text='+encodeURIComponent(`Miscelánea Doña María\nCuenta de ${c.nombre}\n\n${c.movimientos.slice(0,15).map(m=>m.fecha.slice(0,5)+'  '+m.detalle+'  '+(m.monto<0?'− ':'')+cs(Math.abs(m.monto))).join('\n')}\n\nDebe: ${cs(c.debe)}${c.envases.length?'\nEnvases por devolver: '+c.envases.map(e=>e.cantidad+' '+e.producto).join(', '):''}`);
- abre(`<h2>${esc(c.nombre)} debe ${cs(c.debe)}</h2>${cl?`<p class="nota">Falta enviar ${cs(cl)} que se fió sin internet.</p>`:''}<div class="cuentas">${c.movimientos.map(m=>`<div><span>${esc(m.detalle)}<br><small>${esc(m.fecha)}, ${esc(m.vendio)}</small>${m.id_abono&&admin()?`<br><button class="volver" data-an="${m.id_abono}">Anular abono</button>`:''}</span><b>${m.monto<0?'− '+cs(-m.monto):cs(m.monto)}</b></div>`).join('')||'<div>Sin movimientos.</div>'}</div>${c.debe>0?'<button class="grande verde" id="ok">Recibir abono</button>':''}<a class="sec" style="display:grid;place-items:center;color:inherit" href="${esc(wa)}" target="_blank" rel="noopener">Enviar cuenta por WhatsApp</a>`);
+ abre(`${cifra(esc(c.nombre)+' debe',cs(c.debe))}${cl?`<p class="nota">Falta enviar ${cs(cl)} que se fió sin internet.</p>`:''}<div class="cuentas">${c.movimientos.map(m=>`<div><span>${esc(m.detalle)}<br><small>${esc(m.fecha)}, ${esc(m.vendio)}</small>${m.id_abono&&admin()?`<br><button class="volver" data-an="${m.id_abono}">Anular abono</button>`:''}</span><b>${m.monto<0?'− '+cs(-m.monto):cs(m.monto)}</b></div>`).join('')||'<div>Sin movimientos.</div>'}</div>${c.debe>0?'<button class="grande principal" id="ok">Recibir abono</button>':''}<a class="sec" style="display:grid;place-items:center;color:inherit" href="${esc(wa)}" target="_blank" rel="noopener">Enviar cuenta por WhatsApp</a>`);
  if($('ok'))$('ok').onclick=()=>{if(sinCaja())return cierra();const clave=uid();teclado('Abono de '+c.nombre,async v=>{const r=await api('registrarAbono',{clave,id_trabajador:id,monto:v});cierra();avisa('Abono recibido: '+cs(v)+'. Queda debiendo '+cs(r.debe));await refresca();deudas()},{max:c.debe,punto:true,txt:'Recibir abono'})};
  $('d').querySelectorAll('[data-an]').forEach(b=>b.onclick=()=>motivo('Anular el abono',async m=>{await api('anularAbono',+b.dataset.an,m);await refresca();deudas()}))}
 function motivo(tit,hacer){forma(tit,[{k:'m',t:'Motivo'}],'Anular',async v=>{await hacer(v.m);cierra();avisa('Anulado.')})}
@@ -186,13 +187,13 @@ async function caja(){
  const z=$('caja');if(!z.innerHTML)z.innerHTML='<h2>Caja</h2><p>Cargando…</p>';let c;
  try{c=await api('estadoCaja')}catch(e){if(!e.sesion)z.innerHTML=`<h2>Caja</h2><p class="error">${esc(e.red?'Sin internet. Las cuentas de la caja se ven cuando vuelva la señal; vender sí se puede.':e.message)}</p>`;return}
  if(vista!=='caja')return;
- if(!c.abierta){S.d.caja=null;z.innerHTML=`<h2>La caja está cerrada</h2>${c.ultimo?`<p>Último cierre: ${esc(c.ultimo.cierre)}, se contaron ${cs(c.ultimo.contado)}.</p>`:'<p>Cuente el dinero que hay y ábrala para empezar a vender.</p>'}<button class="grande verde" id="abrir">Abrir caja</button>`;
+ if(!c.abierta){S.d.caja=null;z.innerHTML=`<h2 class="solo">La caja está cerrada</h2>${c.ultimo?`<p>Último cierre: ${esc(c.ultimo.cierre)}, se contaron ${cs(c.ultimo.contado)}.</p>`:'<p>Cuente el dinero que hay y ábrala para empezar a vender.</p>'}<button class="grande principal" id="abrir">Abrir caja</button>`;
   $('abrir').onclick=()=>forma('Abrir caja',[{k:'m',t:'¿Con cuánto dinero empieza?',tipo:'plata',v:c.ultimo?c.ultimo.contado:'',nota:'Cuente el dinero antes de guardar.'}],'Abrir caja',async v=>{await api('abrirCaja',+v.m);cierra();avisa('Caja abierta con '+cs(+v.m)+'.');await refresca();ve('vender')});return}
  const k=c.cuentas,f=(t,n,s)=>n?`<div>${t}<b>${s||''}${cs(n)}</b></div>`:'',u=ultima&&Date.now()-ultima.t<600000?ultima:null;
- z.innerHTML=`<h2>Caja de hoy</h2><p>Abierta por ${esc(c.por)}, ${esc(c.apertura)}.</p>${u?`<button class="sec" id="des" style="margin-bottom:12px">Deshacer última venta: ${cs(u.total)}${u.quien?', '+esc(u.quien):''}</button>`:''}
- <div class="cuentas"><div>Vendido en efectivo<b>${cs(k.ventas_efectivo)}</b></div><div>Vendido fiado<b>${cs(k.ventas_fiadas)}</b></div><div class="fuerte">Total vendido<b>${cs(k.ventas_efectivo+k.ventas_fiadas)}</b></div></div>
- <div class="cuentas"><div>Había al abrir<b>${cs(k.inicial)}</b></div><div>Ventas en efectivo<b>${cs(k.ventas_efectivo)}</b></div><div>Abonos recibidos<b>${cs(k.abonos)}</b></div>${f('Préstamos recibidos',k.prestamos_recibidos)}${f('Compras',k.compras,'− ')}${f('Pagos de compras',k.pagos_compras,'− ')}${f('Gastos',k.gastos,'− ')}${f('Retiros',k.retiros,'− ')}${f('Devoluciones',k.devoluciones,'− ')}${f('Préstamos entregados',k.prestamos_entregados,'− ')}<div class="fuerte">Debe haber en la caja<b>${cs(k.esperado)}</b></div></div>
- <button class="grande verde" id="pan">Entró el pan</button><button class="sec" id="sal">Sacar dinero</button><button class="sec" id="cer">Contar y cerrar caja</button>
+ z.innerHTML=`${cifra('Debe haber en la caja',cs(k.esperado),`Abierta por ${esc(c.por)}, ${esc(c.apertura)}`)}
+ <button class="grande principal" id="pan">Entró el pan</button><div class="dos"><button class="sec" id="sal">Sacar dinero</button><button class="sec" id="cer">Contar y cerrar</button></div>${u?`<button class="sec" id="des">Deshacer última venta: ${cs(u.total)}${u.quien?', '+esc(u.quien):''}</button>`:''}
+ <h3>Vendido</h3><div class="cuentas"><div>En efectivo<b>${cs(k.ventas_efectivo)}</b></div><div>Fiado<b>${cs(k.ventas_fiadas)}</b></div><div class="fuerte">Total<b>${cs(k.ventas_efectivo+k.ventas_fiadas)}</b></div></div>
+ <h3>Dinero de la caja</h3><div class="cuentas"><div>Había al abrir<b>${cs(k.inicial)}</b></div><div>Ventas en efectivo<b>${cs(k.ventas_efectivo)}</b></div><div>Abonos recibidos<b>${cs(k.abonos)}</b></div>${f('Préstamos recibidos',k.prestamos_recibidos)}${f('Compras',k.compras,'− ')}${f('Pagos de compras',k.pagos_compras,'− ')}${f('Gastos',k.gastos,'− ')}${f('Retiros',k.retiros,'− ')}${f('Devoluciones',k.devoluciones,'− ')}${f('Préstamos entregados',k.prestamos_entregados,'− ')}<div class="fuerte">Debe haber<b>${cs(k.esperado)}</b></div></div>
  ${c.salidas.length||c.prestamos.length?'<h3>Movimientos de dinero</h3><div class="cuentas">'+c.salidas.map(s=>`<div><span>${esc(s.concepto)}<br><small>${s.hora}, ${TIPOS[s.tipo]}, ${esc(s.responsable)}</small>${admin()&&s.tipo!=='DEVOLUCION'?`<br><button class="volver" data-as="${s.id}">Anular</button>`:''}</span><b>− ${cs(s.monto)}</b></div>`).join('')+c.prestamos.map(s=>`<div><span>${s.sentido==='RECIBIDO'?'Prestó ':'Se prestó a '}${esc(s.con)}<br><small>${s.hora}${s.nota?', '+esc(s.nota):''}</small>${admin()?`<br><button class="volver" data-ap="${s.id}">Anular</button>`:''}</span><b>${s.sentido==='RECIBIDO'?'':'− '}${cs(s.monto)}</b></div>`).join('')+'</div>':''}`;
  if($('des'))$('des').onclick=deshacer;$('pan').onclick=pan;
  z.querySelectorAll('[data-as]').forEach(b=>b.onclick=()=>motivo('Anular la salida',async m=>{await api('anularSalida',+b.dataset.as,m);caja()}));z.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>motivo('Anular el préstamo',async m=>{await api('anularPrestamo',+b.dataset.ap,m);caja()}));
@@ -205,7 +206,7 @@ function pan(){
 function cerrar(c){
  if(cola().length)return avisa('Primero envíe las ventas guardadas en este teléfono.');
  const D=[1000,500,200,100,50,20,10,5,1,.5,.25];
- abre(`<h2>Contar y cerrar</h2><p>Escriba cuántos hay de cada uno.</p>${D.map((d,i)=>`<label class="billete"><span>${cs(d)}</span><input type="number" min="0" step="1" inputmode="numeric" data-d="${d}" aria-label="Cuántos de ${d}"><span id="s${i}"></span></label>`).join('')}<div class="cuentas"><div>Debe haber<b>${cs(c.cuentas.esperado)}</b></div><div class="fuerte">Contado<b id="ct"></b></div><div id="df"></div></div><label>Nota (si falta o sobra)<input id="cn" maxlength="300"></label><p class="error" role="alert"></p><button class="grande verde" id="ok">Cerrar caja</button>`);
+ abre(`<h2>Contar y cerrar</h2><p>Escriba cuántos hay de cada uno.</p>${D.map((d,i)=>`<label class="billete"><span>${cs(d)}</span><input type="number" min="0" step="1" inputmode="numeric" data-d="${d}" aria-label="Cuántos de ${d}"><span id="s${i}"></span></label>`).join('')}<div class="cuentas"><div>Debe haber<b>${cs(c.cuentas.esperado)}</b></div><div class="fuerte">Contado<b id="ct"></b></div><div id="df"></div></div><label>Nota (si falta o sobra)<input id="cn" maxlength="300"></label><p class="error" role="alert"></p><button class="grande principal" id="ok">Cerrar caja</button>`);
  const suma=()=>{let t=0;$('d').querySelectorAll('[data-d]').forEach((x,i)=>{const n=(+x.value||0)*x.dataset.d;t+=n;$('s'+i).textContent=n?cs(n):''});t=r2(t);const f=r2(t-c.cuentas.esperado);$('ct').textContent=cs(t);$('df').innerHTML=f?`${f<0?'Faltan':'Sobran'}<b>${cs(Math.abs(f))}</b>`:'Cuadra exacto<b></b>';return {t,f}};
  $('d').querySelectorAll('[data-d]').forEach(x=>x.oninput=suma);suma();
  boton($('ok'),async()=>{const {t,f}=suma();if(f&&!$('cn').value.trim())throw new Error('Escriba una nota: '+(f<0?'faltan ':'sobran ')+cs(Math.abs(f))+'.');

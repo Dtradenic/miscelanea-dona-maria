@@ -2,25 +2,25 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Miscelánea Doña María</title>
-<meta name="theme-color" content="#10201a"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#e8eef3"><meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icono-192.png"><link rel="apple-touch-icon" href="icono-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Doña María">
 <link rel="stylesheet" href="estilo.css"></head><body>
-<header id="cabeza" hidden><b>Miscelánea Doña María</b><button id="yo"></button></header>
+<header id="cabeza" hidden><b>Doña María</b><button id="yo"></button></header>
 <button id="estado" hidden></button>
 <main>
 <section id="entrada" class="entrada"></section>
 <section id="vender" hidden>
- <button class="lcd" id="lcd"><span class="suma" id="suma"></span><span class="total" id="total" aria-live="polite"></span><span class="ver" id="ver"></span></button>
  <div class="cant" id="cant" role="group" aria-label="Cantidad"></div>
  <div class="fotos" id="fotos"></div>
- <div class="pagar"><button class="grande verde" id="cobrar">Cobrar</button><button class="grande naranja" id="fiar">Fiar</button></div>
+ <div class="cuenta" id="cuenta"><button class="lista" id="lcd"><span class="suma" id="suma"></span><span class="ver" id="ver"></span></button><span class="total" id="total" aria-live="polite"></span>
+ <div class="pagar"><button class="grande borde" id="fiar">Fiar</button><button class="grande principal" id="cobrar">Cobrar</button></div></div>
 </section>
 <section id="deudas" hidden></section><section id="caja" hidden></section><section id="mas" hidden></section>
 </main>
 <div id="listo" role="status" hidden><span></span><button>Deshacer</button></div>
-<nav id="menu" hidden><button data-v="vender">Vender</button><button data-v="deudas">Deudas</button><button data-v="caja">Caja</button><button data-v="mas" id="vmas">Más</button></nav>
-<dialog id="d"></dialog><input type="file" id="archivo" accept="image/*" hidden>
+<nav id="menu" hidden><button data-v="vender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18M3 20h18M7 10V6h3v4M14 10V4h3v6M7 20v-5h4v5M15 20v-6h3v6"/></svg><span>Vender</span></button><button data-v="deudas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg><span>Deudas</span></button><button data-v="caja"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v11H3zM12 10a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 10v5M18 10v5"/></svg><span>Caja</span></button><button data-v="mas" id="vmas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Más</span></button></nav>
+<dialog id="d" tabindex="-1"></dialog><input type="file" id="archivo" accept="image/*" hidden>
 <script src="config.js"></script><script src="dibujos.js"></script><script src="app.js"></script><script src="admin.js"></script>
 <script>arrancar();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body></html>
